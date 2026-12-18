@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="An interactive 3D rose sculpted from glowing lines and healthy, charming flirty lines."
+    />
+    <meta name="theme-color" content="#16070d" />
+    <title>Rose in Lines — 3D Interactive Line Rose</title>
+    <script type="module" crossorigin src="./assets/index-ByR6dSE7.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CFdgP5LN.css">
+  </head>
+  <body>
+    <div class="app-shell" data-theme="crimson">
+      <canvas
+        id="rose-canvas"
+        aria-label="Interactive 3D rose made of glowing lines wrapped in calligraphic flirty lines. Drag to rotate, pinch or scroll to zoom, or tap glowing petal markers."
+      ></canvas>
+
+      <header class="top-bar">
+        <div class="brand">
+          <h1>Rose in Lines</h1>
+          <p class="hint">Drag to orbit · Pinch to zoom · Tap a petal</p>
+        </div>
+
+        <div class="top-actions">
+          <div class="palette-group" role="group" aria-label="Color palette">
+            <button type="button" class="pill-btn is-active" data-palette="crimson" aria-pressed="true">
+              Crimson
+            </button>
+            <button type="button" class="pill-btn" data-palette="rosegold" aria-pressed="false">
+              Rose Gold
+            </button>
+            <button type="button" class="pill-btn" data-palette="moonlit" aria-pressed="false">
+              Moonlit
+            </button>
+          </div>
+
+          <button type="button" id="toggle-motion-btn" class="pill-btn">
+            Pause
+          </button>
+          <button type="button" id="open-lines-btn" class="pill-btn accent-btn">
+            All Lines
+          </button>
+        </div>
+      </header>
+
+      <main class="hud-main">
+        <section class="line-card" aria-label="Featured flirty line">
+          <div class="line-meta">
+            <span id="line-counter" class="line-badge">Petal 01 / 12</span>
+            <span id="line-tag" class="line-tag">First Spark</span>
+          </div>
+
+          <blockquote id="line-quote" class="line-quote" aria-live="polite">
+            Every petal here is drawn with lines, yet somehow every curve still leads back to you.
+          </blockquote>
+
+          <div class="controls-row">
+            <div class="nav-buttons">
+              <button type="button" id="prev-line-btn" class="icon-btn" aria-label="Previous flirty line">
+                ← Prev
+              </button>
+              <button type="button" id="next-line-btn" class="icon-btn" aria-label="Next flirty line">
+                Next →
+              </button>
+              <button type="button" id="copy-line-btn" class="icon-btn">
+                Copy
+              </button>
+            </div>
+
+            <div class="bloom-control">
+              <label for="bloom-range">Bloom</label>
+              <input
+                id="bloom-range"
+                type="range"
+                min="0.2"
+                max="1.0"
+                step="0.01"
+                value="0.72"
+              />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <dialog id="lines-dialog" class="lines-dialog" aria-labelledby="dialog-title">
+        <div class="dialog-header">
+          <h2 id="dialog-title">All 12 Healthy Flirty Lines</h2>
+          <button type="button" id="close-dialog-btn" class="pill-btn">Close</button>
+        </div>
+        <p class="dialog-sub">Tap any line to highlight its petal on the 3D rose, or copy it to share.</p>
+        <ol id="lines-list" class="lines-list"></ol>
+      </dialog>
+    </div>
+
+  </body>
+</html>
