@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import './styles.css';
-import { FLIRTY_LINES, PALETTES } from './flirtyLines.js';
+import { FLIRTY_LINES, ILOVEYOU_LANGUAGES, PALETTES } from './flirtyLines.js';
 import { buildLineRose } from './roseGeometry.js';
 import { buildFlirtyTextRibbons } from './textRibbons.js';
 
 const canvas = document.getElementById('rose-canvas');
 const appShell = document.querySelector('.app-shell');
 const lineCounterEl = document.getElementById('line-counter');
+const lineLovePhraseEl = document.getElementById('line-love-phrase');
 const lineTagEl = document.getElementById('line-tag');
 const lineQuoteEl = document.getElementById('line-quote');
+const languageChipsEl = document.getElementById('language-chips');
 const prevBtn = document.getElementById('prev-line-btn');
 const nextBtn = document.getElementById('next-line-btn');
 const copyBtn = document.getElementById('copy-line-btn');
@@ -89,6 +91,7 @@ function selectFlirtyLine(index) {
   const padded = String(currentLineIndex + 1).padStart(2, '0');
 
   lineCounterEl.textContent = `Petal ${padded} / ${FLIRTY_LINES.length}`;
+  lineLovePhraseEl.textContent = `${item.lovePhrase} · ${item.language}`;
   lineTagEl.textContent = item.tag;
   lineQuoteEl.textContent = item.line;
 
@@ -123,8 +126,16 @@ function syncMotionButton() {
   );
 }
 
-// Populate native <dialog> list of all healthy flirty lines
+// Populate native <dialog> language chips + list of all healthy flirty lines
 function renderLinesDialogList() {
+  languageChipsEl.textContent = '';
+  ILOVEYOU_LANGUAGES.forEach((item) => {
+    const chip = document.createElement('span');
+    chip.className = 'lang-chip';
+    chip.textContent = `${item.phrase} (${item.language})`;
+    languageChipsEl.appendChild(chip);
+  });
+
   linesList.textContent = '';
   FLIRTY_LINES.forEach((entry, idx) => {
     const li = document.createElement('li');
@@ -133,7 +144,7 @@ function renderLinesDialogList() {
     const selectBtn = document.createElement('button');
     selectBtn.type = 'button';
     selectBtn.className = 'lines-list-btn';
-    selectBtn.textContent = `${String(idx + 1).padStart(2, '0')}. “${entry.line}”`;
+    selectBtn.textContent = `${String(idx + 1).padStart(2, '0')}. ${entry.lovePhrase} (${entry.language}) — “${entry.line}”`;
     selectBtn.addEventListener('click', () => {
       selectFlirtyLine(idx);
       linesDialog.close();

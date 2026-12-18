@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { ILOVEYOU_LANGUAGES } from './flirtyLines.js';
 
 /**
- * Draws crisp glowing calligraphic text onto a transparent high-DPI canvas texture.
+ * Draws crisp glowing calligraphic text onto a transparent high-DPI canvas texture
+ * using a multi-script font stack for Latin, Devanagari, CJK, Hangul, Arabic, Cyrillic & Greek.
  */
 function renderRibbonTexture(text, textColor, glowColor) {
   const width = 2048;
@@ -13,20 +15,18 @@ function renderRibbonTexture(text, textColor, glowColor) {
 
   ctx.clearRect(0, 0, width, height);
 
-  // Subtle translucent line flourish under-glow
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Choose elegant serif italic stack available across macOS/iOS/Android/Windows
-  let fontSize = 50;
-  const fontFamily = '"Georgia", "Palatino Linotype", "Times New Roman", serif';
-  ctx.font = `italic 500 ${fontSize}px ${fontFamily}`;
+  let fontSize = 48;
+  const fontFamily =
+    '"Georgia", "Hiragino Mincho ProN", "Apple SD Gothic Neo", "PingFang SC", "Kohinoor Devanagari", "Geeza Pro", "Segoe UI", system-ui, sans-serif';
+  ctx.font = `italic 600 ${fontSize}px ${fontFamily}`;
 
-  // Shrink font slightly if a line is extra long so it never clips
-  const maxTextWidth = width * 0.88;
-  while (ctx.measureText(text).width > maxTextWidth && fontSize > 28) {
+  const maxTextWidth = width * 0.9;
+  while (ctx.measureText(text).width > maxTextWidth && fontSize > 26) {
     fontSize -= 2;
-    ctx.font = `italic 500 ${fontSize}px ${fontFamily}`;
+    ctx.font = `italic 600 ${fontSize}px ${fontFamily}`;
   }
 
   ctx.shadowColor = glowColor;
@@ -34,7 +34,6 @@ function renderRibbonTexture(text, textColor, glowColor) {
   ctx.fillStyle = textColor;
   ctx.fillText(text, width / 2, height / 2);
 
-  // Crisp second pass for legibility on mobile screens
   ctx.shadowBlur = 4;
   ctx.fillText(text, width / 2, height / 2);
 
@@ -106,7 +105,7 @@ function createCurvedTextRibbon({
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
 
   const texture = renderRibbonTexture(text, palette.ribbonText, palette.ribbonLine);
@@ -122,7 +121,6 @@ function createCurvedTextRibbon({
   const mesh = new THREE.Mesh(geometry, material);
   group.add(mesh);
 
-  // Delicate flanking guide-lines so the text feels woven directly from the rose's lines
   const borderMat = new THREE.LineBasicMaterial({
     color: palette.ribbonLine,
     transparent: true,
@@ -152,19 +150,26 @@ function createCurvedTextRibbon({
   };
 }
 
+function buildMultilingualChain(offset, count = 6) {
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    parts.push(ILOVEYOU_LANGUAGES[(offset + i) % ILOVEYOU_LANGUAGES.length].phrase);
+  }
+  return parts.join('  ·  ');
+}
+
 /**
- * Builds 3 spiraling 3D calligraphic flirty-text ribbons orbiting the rose,
- * plus subtle ambient floating line flourishes.
+ * Builds 3 spiraling 3D calligraphic ribbons orbiting the rose with repeated
+ * multilingual "I love you" phrases and flirty lines, plus ambient line sparks.
  */
 export function buildFlirtyTextRibbons(flirtyLines, palette) {
   const container = new THREE.Group();
 
   const ribbonConfigs = [
     {
-      // Primary featured ribbon wrapping gracefully around the bloom equator (16:1 aspect match)
-      text: flirtyLines[0].line,
-      radiusTop: 1.92,
-      radiusBot: 1.96,
+      text: `${flirtyLines[0].lovePhrase}  ·  ${flirtyLines[0].line}`,
+      radiusTop: 1.94,
+      radiusBot: 1.98,
       yTop: 1.38,
       yBot: 0.86,
       thetaStart: -Math.PI * 0.56,
@@ -172,13 +177,12 @@ export function buildFlirtyTextRibbons(flirtyLines, palette) {
       ribbonHeight: 0.44,
       tiltX: 0.14,
       tiltZ: -0.1,
-      opacity: 0.98,
+      opacity: 0.96,
     },
     {
-      // Upper crown ribbon floating softly above the inner petals
-      text: flirtyLines[2].line,
-      radiusTop: 1.62,
-      radiusBot: 1.68,
+      text: buildMultilingualChain(0, 7),
+      radiusTop: 1.64,
+      radiusBot: 1.7,
       yTop: 2.28,
       yBot: 1.9,
       thetaStart: Math.PI * 0.4,
@@ -186,11 +190,10 @@ export function buildFlirtyTextRibbons(flirtyLines, palette) {
       ribbonHeight: 0.37,
       tiltX: -0.16,
       tiltZ: 0.12,
-      opacity: 0.86,
+      opacity: 0.9,
     },
     {
-      // Lower stem-embrace ribbon circling below the sepals
-      text: flirtyLines[4].line,
+      text: buildMultilingualChain(8, 7),
       radiusTop: 1.54,
       radiusBot: 1.44,
       yTop: 0.14,
@@ -200,7 +203,7 @@ export function buildFlirtyTextRibbons(flirtyLines, palette) {
       ribbonHeight: 0.34,
       tiltX: 0.1,
       tiltZ: 0.14,
-      opacity: 0.82,
+      opacity: 0.88,
     },
   ];
 
@@ -211,7 +214,6 @@ export function buildFlirtyTextRibbons(flirtyLines, palette) {
     return ribbon;
   });
 
-  // Ambient floating calligraphic line dashes around the rose
   const sparkCount = 42;
   const sparkPositions = new Float32Array(sparkCount * 6);
   for (let i = 0; i < sparkCount; i++) {
@@ -248,10 +250,12 @@ export function buildFlirtyTextRibbons(flirtyLines, palette) {
     ribbons,
     sparks,
     setFeaturedLine(index, currentPalette) {
-      const primary = flirtyLines[index % flirtyLines.length].line;
-      const secondary = flirtyLines[(index + 4) % flirtyLines.length].line;
-      const tertiary = flirtyLines[(index + 8) % flirtyLines.length].line;
-      const texts = [primary, secondary, tertiary];
+      const entry = flirtyLines[index % flirtyLines.length];
+      const texts = [
+        `${entry.lovePhrase}  ·  ${buildMultilingualChain(index + 1, 5)}`,
+        buildMultilingualChain(index * 2 + 5, 7),
+        buildMultilingualChain(index * 3 + 12, 7),
+      ];
       ribbons.forEach((r, idx) => {
         r.currentText = texts[idx];
         r.setText(texts[idx], currentPalette);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ILOVEYOU_LANGUAGES, FLIRTY_LINES } from './flirtyLines.js';
 
 const GOLDEN_ANGLE = 2.399963229728653;
 
@@ -7,36 +8,31 @@ const GOLDEN_ANGLE = 2.399963229728653;
  * then places it around the bloom axis according to layer t and bloom amount.
  */
 function samplePetalPoint(u, v, layerT, index, bloom, target = new THREE.Vector3()) {
-  // Rounded, slightly heart-shouldered petal width profile
   const widthProfile = Math.sin(Math.PI * Math.pow(v, 0.58)) * (0.48 + 0.62 * v);
-  const maxW = THREE.MathUtils.lerp(0.36, 1.08, Math.pow(layerT, 0.85));
-  const maxH = THREE.MathUtils.lerp(0.92, 1.62, Math.pow(layerT, 0.72));
+  const maxW = THREE.MathUtils.lerp(0.38, 1.1, Math.pow(layerT, 0.85));
+  const maxH = THREE.MathUtils.lerp(0.95, 1.66, Math.pow(layerT, 0.72));
 
   const x = u * widthProfile * maxW;
 
-  // Gentle organic top rim contour
   const rimDip = 0.08 * Math.pow(v, 3) * (1 - 0.8 * u * u);
   const yLocal = (v - rimDip) * maxH;
 
-  // Cupping inward around center + signature outward petal-lip curl near the top
   const cup = -0.34 * (1 - u * u) * Math.sin(Math.PI * v) * (0.65 + 0.55 * layerT);
   const lipThreshold = Math.max(0, v - 0.64) / 0.36;
-  const lipCurl = 0.34 * Math.pow(lipThreshold, 2.1) * (0.55 + 0.45 * u * u) * (0.4 + 0.85 * bloom);
-  const ripple = 0.024 * Math.sin(u * 3.4 + index * 1.17) * v * v;
+  const lipCurl =
+    0.34 * Math.pow(lipThreshold, 2.1) * (0.55 + 0.45 * u * u) * (0.4 + 0.85 * bloom);
+  const ripple = 0.022 * Math.sin(u * 3.4 + index * 1.17) * v * v;
   const zLocal = cup + lipCurl + ripple;
 
-  // Tilt angle from bud center: inner petals stay tightly upright, outer unfurl with bloom
   const baseTilt = THREE.MathUtils.lerp(0.16, 0.92, Math.pow(layerT, 0.95));
   const tilt = baseTilt * THREE.MathUtils.lerp(0.42, 1.15, bloom);
 
   const cosT = Math.cos(tilt);
   const sinT = Math.sin(tilt);
 
-  // Rotate local (x, yLocal, zLocal) outward around X so petal opens radially along +Z
   const yTilted = yLocal * cosT - zLocal * sinT;
   const zTilted = yLocal * sinT + zLocal * cosT;
 
-  // Radial offset & slight vertical stepping down for outer petals
   const radialOffset = THREE.MathUtils.lerp(0.06, 0.36, layerT) * (0.65 + 0.4 * bloom);
   const yOffset = THREE.MathUtils.lerp(0.28, -0.06, layerT);
 
@@ -44,17 +40,110 @@ function samplePetalPoint(u, v, layerT, index, bloom, target = new THREE.Vector3
   const py = yTilted + yOffset;
   const pz = zTilted + radialOffset;
 
-  // Rotate around bloom Y-axis by golden angle
   const angle = index * GOLDEN_ANGLE;
   const cosA = Math.cos(angle);
   const sinA = Math.sin(angle);
 
-  target.set(
-    px * cosA + pz * sinA,
-    py,
-    -px * sinA + pz * cosA,
-  );
+  target.set(px * cosA + pz * sinA, py, -px * sinA + pz * cosA);
   return target;
+}
+
+/**
+ * Generates a 1024x1024 transparent canvas texture filled with repeated
+ * "I love you" phrases in many languages, forming the visual fabric of each petal.
+ */
+function createMultilingualPetalTexture(variantIndex, palette, featuredPhrase = null) {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, size);
+  if (featuredPhrase) {
+    grad.addColorStop(0.0, palette.highlight);
+    grad.addColorStop(0.35, palette.petalRim);
+    grad.addColorStop(0.72, palette.petalOuter);
+    grad.addColorStop(1.0, palette.petalInner);
+  } else {
+    grad.addColorStop(0.0, palette.petalRim);
+    grad.addColorStop(0.42, palette.petalOuter);
+    grad.addColorStop(1.0, palette.petalInner);
+  }
+
+  const fontStack =
+    '"Georgia", "Hiragino Mincho ProN", "Apple SD Gothic Neo", "PingFang SC", "Kohinoor Devanagari", "Geeza Pro", "Segoe UI", system-ui, sans-serif';
+
+  const rows = 18;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let r = 0; r < rows; r++) {
+    const t = r / (rows - 1); // 0 at top rim, 1 at petal base
+    const y = 42 + t * (size - 96);
+    const fontSize = Math.round(THREE.MathUtils.lerp(40, 26, t));
+    const isItalic = r % 2 === 0;
+    ctx.font = `${isItalic ? 'italic ' : ''}600 ${fontSize}px ${fontStack}`;
+
+    // Build a dense repeating line of "I love you" across different languages
+    const segments = [];
+    for (let k = 0; k < 7; k++) {
+      const idx = (variantIndex * 5 + r * 3 + k) % ILOVEYOU_LANGUAGES.length;
+      segments.push(ILOVEYOU_LANGUAGES[idx].phrase);
+    }
+    if (featuredPhrase && r <= 3) {
+      segments[1] = featuredPhrase;
+      segments[4] = featuredPhrase;
+    }
+    const rowText = segments.join('  ·  ');
+
+    // Fade opacity gently near the deep base while keeping upper petal crisp
+    const rowAlpha = THREE.MathUtils.lerp(0.98, 0.42, Math.pow(t, 1.35));
+    ctx.save();
+    ctx.globalAlpha = rowAlpha;
+    ctx.fillStyle = grad;
+    ctx.shadowColor = featuredPhrase ? palette.highlight : palette.petalOuter;
+    ctx.shadowBlur = featuredPhrase ? 12 : 7;
+
+    const shiftX = (r % 2 === 0 ? -1 : 1) * ((r * 29) % 70);
+    ctx.fillText(rowText, size / 2 + shiftX, y);
+
+    // Ultra-delicate horizontal calligraphy rule line under alternating rows
+    if (r % 2 === 0) {
+      ctx.globalAlpha = rowAlpha * 0.28;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(24, y + fontSize * 0.62);
+      ctx.lineTo(size - 24, y + fontSize * 0.62);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Soft side/bottom alpha feathering so text merges gracefully with the rim line
+  ctx.globalCompositeOperation = 'destination-in';
+  const maskGrad = ctx.createRadialGradient(
+    size * 0.5,
+    size * 0.42,
+    size * 0.14,
+    size * 0.5,
+    size * 0.48,
+    size * 0.55,
+  );
+  maskGrad.addColorStop(0.0, 'rgba(255,255,255,1)');
+  maskGrad.addColorStop(0.78, 'rgba(255,255,255,0.92)');
+  maskGrad.addColorStop(1.0, 'rgba(255,255,255,0.22)');
+  ctx.fillStyle = maskGrad;
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -86,27 +175,41 @@ function createGradientLine(points, colorAtT, material) {
 }
 
 /**
- * Creates a complete 3D Rose constructed entirely out of luminous lines:
- * - 28 phyllotaxis petals (outline + longitudinal veins + cross-contour arcs)
- * - 5 calyx sepals
- * - Curved multi-strand line stem with ring contours and thorns
- * - 3 serrated veined rose leaves
+ * Creates a complete 3D Rose constructed from repeated multilingual "I love you"
+ * calligraphy woven across all 28 petals, paired with delicate glowing contour lines,
+ * stem, sepals, thorns, and veined leaves.
  */
 export function buildLineRose(palette, initialBloom = 0.72) {
   const root = new THREE.Group();
 
-  const lineMaterial = new THREE.LineBasicMaterial({
+  const rimLineMaterial = new THREE.LineBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
 
-  const highlightMaterial = new THREE.LineBasicMaterial({
+  const ribLineMaterial = new THREE.LineBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 1.0,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  const highlightLineMaterial = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  const stemLineMaterial = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.85,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -118,6 +221,59 @@ export function buildLineRose(palette, initialBloom = 0.72) {
   const cStem = new THREE.Color(palette.stem);
   const cStemGlow = new THREE.Color(palette.stemGlow);
 
+  // Create 6 multilingual "I love you" petal texture variants + 1 active highlight texture
+  const variantCount = 6;
+  let petalTextures = Array.from({ length: variantCount }, (_, v) =>
+    createMultilingualPetalTexture(v, palette),
+  );
+  let activeTexture = createMultilingualPetalTexture(
+    0,
+    palette,
+    FLIRTY_LINES[0].lovePhrase,
+  );
+
+  const outerMaterials = petalTextures.map(
+    (tex) =>
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.FrontSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+  );
+
+  const innerMaterials = petalTextures.map(
+    (tex) =>
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.56,
+        side: THREE.BackSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+  );
+
+  const activeOuterMat = new THREE.MeshBasicMaterial({
+    map: activeTexture,
+    transparent: true,
+    opacity: 1.0,
+    side: THREE.FrontSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const activeInnerMat = new THREE.MeshBasicMaterial({
+    map: activeTexture,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.BackSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
   const bloomGroup = new THREE.Group();
   bloomGroup.position.y = 0.68;
   root.add(bloomGroup);
@@ -126,19 +282,75 @@ export function buildLineRose(palette, initialBloom = 0.72) {
   const petals = [];
   const interactiveMeshes = [];
 
+  const uSegs = 14;
+  const vSegs = 16;
+
   for (let i = 0; i < petalCount; i++) {
     const layerT = i / (petalCount - 1);
+    const variantIdx = i % variantCount;
     const petalGroup = new THREE.Group();
-    petalGroup.userData = { index: i, layerT };
+    petalGroup.userData = { index: i, layerT, variantIdx };
     bloomGroup.add(petalGroup);
 
+    // 1. Text-woven curved petal surface (outer FrontSide + inner BackSide with flipped U)
+    const vertCount = (uSegs + 1) * (vSegs + 1);
+    const positions = new Float32Array(vertCount * 3);
+    const uvsOuter = new Float32Array(vertCount * 2);
+    const uvsInner = new Float32Array(vertCount * 2);
+    const indices = [];
+
+    const tmpPt = new THREE.Vector3();
+    let ptr = 0;
+    let uvPtr = 0;
+    for (let iv = 0; iv <= vSegs; iv++) {
+      const v = iv / vSegs;
+      for (let iu = 0; iu <= uSegs; iu++) {
+        const u = -1 + (2 * iu) / uSegs;
+        samplePetalPoint(u, v, layerT, i, initialBloom, tmpPt);
+        positions[ptr] = tmpPt.x;
+        positions[ptr + 1] = tmpPt.y;
+        positions[ptr + 2] = tmpPt.z;
+        ptr += 3;
+
+        const uNorm = (u + 1) * 0.5;
+        uvsOuter[uvPtr] = uNorm;
+        uvsOuter[uvPtr + 1] = v;
+        uvsInner[uvPtr] = 1 - uNorm;
+        uvsInner[uvPtr + 1] = v;
+        uvPtr += 2;
+      }
+    }
+
+    for (let iv = 0; iv < vSegs; iv++) {
+      for (let iu = 0; iu < uSegs; iu++) {
+        const bl = iv * (uSegs + 1) + iu;
+        const br = bl + 1;
+        const tl = bl + (uSegs + 1);
+        const tr = tl + 1;
+        indices.push(bl, br, tl, br, tr, tl);
+      }
+    }
+
+    const posAttr = new THREE.BufferAttribute(positions, 3);
+    const outerGeo = new THREE.BufferGeometry();
+    outerGeo.setAttribute('position', posAttr);
+    outerGeo.setAttribute('uv', new THREE.BufferAttribute(uvsOuter, 2));
+    outerGeo.setIndex(indices);
+
+    const innerGeo = new THREE.BufferGeometry();
+    innerGeo.setAttribute('position', posAttr);
+    innerGeo.setAttribute('uv', new THREE.BufferAttribute(uvsInner, 2));
+    innerGeo.setIndex(indices);
+
+    const outerMesh = new THREE.Mesh(outerGeo, outerMaterials[variantIdx]);
+    const innerMesh = new THREE.Mesh(innerGeo, innerMaterials[variantIdx]);
+    petalGroup.add(outerMesh, innerMesh);
+
+    // 2. Delicate glowing perimeter & sparse ribs to keep line-art silhouette sharp
     const lineEntries = [];
-    const uRibs = [-0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78];
-    const vContours = [0.22, 0.38, 0.54, 0.7, 0.84, 0.95];
     const vSamples = 20;
     const uSamples = 18;
 
-    // 1. Outer rim perimeter (left edge -> top -> right edge)
     const rimSampler = (bloom) => {
       const pts = [];
       for (let s = 0; s <= vSamples; s++) {
@@ -154,25 +366,21 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       return pts;
     };
 
-    const rimPts = rimSampler(initialBloom);
     const rimLine = createGradientLine(
-      rimPts,
+      rimSampler(initialBloom),
       (t, out) => {
-        // Brightest along the top curled edge (around t=0.5)
         const edgeGlow = Math.sin(Math.PI * t);
-        out.copy(cInner).lerp(cOuter, 0.45 + 0.55 * layerT).lerp(cRim, Math.pow(edgeGlow, 1.5) * 0.95);
+        out
+          .copy(cInner)
+          .lerp(cOuter, 0.45 + 0.55 * layerT)
+          .lerp(cRim, Math.pow(edgeGlow, 1.5) * 0.95);
       },
-      lineMaterial,
+      rimLineMaterial,
     );
     petalGroup.add(rimLine);
-    lineEntries.push({
-      line: rimLine,
-      kind: 'rim',
-      sample: rimSampler,
-    });
+    lineEntries.push({ line: rimLine, kind: 'rim', sample: rimSampler });
 
-    // 2. Longitudinal radial ribs
-    for (const uVal of uRibs) {
+    for (const uVal of [-0.52, 0, 0.52]) {
       const ribSampler = (bloom) => {
         const pts = [];
         for (let s = 0; s <= vSamples; s++) {
@@ -183,57 +391,25 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       const ribLine = createGradientLine(
         ribSampler(initialBloom),
         (t, out) => {
-          out.copy(cInner).lerp(cOuter, t * (0.65 + 0.35 * layerT)).lerp(cRim, Math.pow(t, 2.4) * 0.6);
-        },
-        lineMaterial,
-      );
-      petalGroup.add(ribLine);
-      lineEntries.push({
-        line: ribLine,
-        kind: 'rib',
-        sample: ribSampler,
-      });
-    }
-
-    // 3. Latitudinal cross-contour arcs
-    for (const vVal of vContours) {
-      const arcSampler = (bloom) => {
-        const pts = [];
-        for (let s = 0; s <= uSamples; s++) {
-          const u = -1 + (2 * s) / uSamples;
-          pts.push(samplePetalPoint(u, vVal, layerT, i, bloom));
-        }
-        return pts;
-      };
-      const arcLine = createGradientLine(
-        arcSampler(initialBloom),
-        (t, out) => {
-          const centerFade = 0.5 + 0.5 * Math.sin(Math.PI * t);
           out
             .copy(cInner)
-            .lerp(cOuter, vVal * 0.85)
-            .lerp(cRim, Math.pow(vVal, 2.2) * 0.65 * centerFade);
+            .lerp(cOuter, t * (0.65 + 0.35 * layerT))
+            .lerp(cRim, Math.pow(t, 2.4) * 0.6);
         },
-        lineMaterial,
+        ribLineMaterial,
       );
-      petalGroup.add(arcLine);
-      lineEntries.push({
-        line: arcLine,
-        kind: 'arc',
-        vVal,
-        sample: arcSampler,
-      });
+      petalGroup.add(ribLine);
+      lineEntries.push({ line: ribLine, kind: 'rib', sample: ribSampler });
     }
 
-    // Invisible lightweight hit proxy near petal upper center for tap/click on outer 12 petals
+    // 3. Interactive glowing diamond marker & tap proxy on the outer 12 story petals
     let hitProxy = null;
     let nodeMarker = null;
     if (i >= petalCount - 12) {
       const lineIdx = i - (petalCount - 12);
-      const anchor = samplePetalPoint(0, 0.86, layerT, i, initialBloom);
+      const anchor = samplePetalPoint(0, 0.88, layerT, i, initialBloom);
 
-      // Tiny glowing diamond line marker on the 12 story petals
-      const dSize = 0.042;
+      const dSize = 0.044;
       const diamondGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, dSize, 0),
         new THREE.Vector3(dSize, 0, 0),
@@ -244,7 +420,7 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       const diamondMat = new THREE.LineBasicMaterial({
         color: palette.highlight,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.82,
         blending: THREE.AdditiveBlending,
       });
       nodeMarker = new THREE.Line(diamondGeo, diamondMat);
@@ -252,7 +428,7 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       petalGroup.add(nodeMarker);
 
       hitProxy = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 8, 8),
+        new THREE.SphereGeometry(0.25, 8, 8),
         new THREE.MeshBasicMaterial({ visible: false }),
       );
       hitProxy.position.copy(samplePetalPoint(0, 0.7, layerT, i, initialBloom));
@@ -264,7 +440,11 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     petals.push({
       index: i,
       layerT,
+      variantIdx,
       group: petalGroup,
+      outerMesh,
+      innerMesh,
+      posAttr,
       lineEntries,
       nodeMarker,
       hitProxy,
@@ -272,7 +452,7 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     });
   }
 
-  // --- Calyx Sepals (5 pointed line sepals cradling the base of the bloom) ---
+  // --- Calyx Sepals ---
   const sepalGroup = new THREE.Group();
   bloomGroup.add(sepalGroup);
   for (let s = 0; s < 5; s++) {
@@ -295,16 +475,23 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       rightPts.push(toWorld(w, y, r));
       midPts.push(toWorld(0, y + 0.015, r));
     }
-    const outlinePts = [...leftPts, ...rightPts.slice().reverse()];
     sepalGroup.add(
-      createGradientLine(outlinePts, (t, out) => out.copy(cStem).lerp(cStemGlow, Math.sin(Math.PI * t) * 0.7), lineMaterial),
+      createGradientLine(
+        [...leftPts, ...rightPts.slice().reverse()],
+        (t, out) => out.copy(cStem).lerp(cStemGlow, Math.sin(Math.PI * t) * 0.7),
+        stemLineMaterial,
+      ),
     );
     sepalGroup.add(
-      createGradientLine(midPts, (t, out) => out.copy(cStem).lerp(cStemGlow, t * 0.85), lineMaterial),
+      createGradientLine(
+        midPts,
+        (t, out) => out.copy(cStem).lerp(cStemGlow, t * 0.85),
+        stemLineMaterial,
+      ),
     );
   }
 
-  // --- Curved Stem made of longitudinal spline lines, ring contours, and thorns ---
+  // --- Curved Stem made of longitudinal spline lines, ring contours, thorns & leaves ---
   const stemCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.56, 0),
     new THREE.Vector3(0.06, -0.15, 0.04),
@@ -336,11 +523,14 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       pts.push(center.clone().add(offset));
     }
     stemGroup.add(
-      createGradientLine(pts, (t, out) => out.copy(cStem).lerp(cStemGlow, (1 - t) * 0.55), lineMaterial),
+      createGradientLine(
+        pts,
+        (t, out) => out.copy(cStem).lerp(cStemGlow, (1 - t) * 0.55),
+        stemLineMaterial,
+      ),
     );
   }
 
-  // Delicate stem contour rings
   for (let r = 2; r < stemSegs; r += 5) {
     const u = r / stemSegs;
     const center = stemCurve.getPointAt(u);
@@ -358,11 +548,14 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       );
     }
     stemGroup.add(
-      createGradientLine(ringPts, (_t, out) => out.copy(cStemGlow).lerp(cStem, 0.4), lineMaterial),
+      createGradientLine(
+        ringPts,
+        (_t, out) => out.copy(cStemGlow).lerp(cStem, 0.4),
+        stemLineMaterial,
+      ),
     );
   }
 
-  // Thorns (small sculptural line triangles along the stem)
   const thornSpecs = [
     { u: 0.24, angle: 0.6 },
     { u: 0.48, angle: 2.7 },
@@ -383,12 +576,15 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       [leftBase, tip, rightBase],
     ]) {
       stemGroup.add(
-        createGradientLine(seg, (t, out) => out.copy(cStem).lerp(cOuter, Math.sin(Math.PI * t) * 0.75), lineMaterial),
+        createGradientLine(
+          seg,
+          (t, out) => out.copy(cStem).lerp(cOuter, Math.sin(Math.PI * t) * 0.75),
+          stemLineMaterial,
+        ),
       );
     }
   }
 
-  // --- Serrated Veined Rose Leaves made of 3D lines ---
   function addRoseLeaf(uAttach, yaw, scale, pitch) {
     const origin = stemCurve.getPointAt(uAttach);
     const leafGroup = new THREE.Group();
@@ -397,12 +593,11 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     leafGroup.scale.setScalar(scale);
     stemGroup.add(leafGroup);
 
-    // Stem petiole
     leafGroup.add(
       createGradientLine(
         [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.06, 0.28)],
         (t, out) => out.copy(cStem).lerp(cStemGlow, t * 0.6),
-        lineMaterial,
+        stemLineMaterial,
       ),
     );
 
@@ -418,7 +613,6 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       const mid = [];
       for (let k = 0; k <= steps; k++) {
         const t = k / steps;
-        // Subtle serrated edge
         const serration = k > 1 && k < steps ? (k % 2 === 0 ? 0.025 : -0.01) : 0;
         const w = width * Math.sin(Math.PI * Math.pow(t, 0.72)) + serration;
         const z = t * len;
@@ -431,12 +625,17 @@ export function buildLineRose(palette, initialBloom = 0.72) {
         createGradientLine(
           [...left, ...right.slice().reverse()],
           (t, out) => out.copy(cStem).lerp(cStemGlow, Math.sin(Math.PI * t) * 0.85),
-          lineMaterial,
+          stemLineMaterial,
         ),
       );
-      g.add(createGradientLine(mid, (t, out) => out.copy(cStemGlow).lerp(cStem, t * 0.35), lineMaterial));
+      g.add(
+        createGradientLine(
+          mid,
+          (t, out) => out.copy(cStemGlow).lerp(cStem, t * 0.35),
+          stemLineMaterial,
+        ),
+      );
 
-      // Lateral veins
       for (const vFrac of [0.22, 0.4, 0.58, 0.76]) {
         const w = width * Math.sin(Math.PI * Math.pow(vFrac, 0.72)) * 0.92;
         const z0 = vFrac * len;
@@ -447,13 +646,12 @@ export function buildLineRose(palette, initialBloom = 0.72) {
           createGradientLine(
             [new THREE.Vector3(-w, y1, z1), new THREE.Vector3(0, y0, z0), new THREE.Vector3(w, y1, z1)],
             (t, out) => out.copy(cStemGlow).lerp(cStem, Math.abs(t - 0.5) * 1.2),
-            lineMaterial,
+            stemLineMaterial,
           ),
         );
       }
     };
 
-    // Compound rose leaf: 1 terminal leaflet + 2 side leaflets
     buildLeaflet(new THREE.Vector3(0, 0.06, 0.28), 0, 0.86, 0.29);
     buildLeaflet(new THREE.Vector3(-0.04, 0.05, 0.22), 0.78, 0.56, 0.2);
     buildLeaflet(new THREE.Vector3(0.04, 0.05, 0.22), -0.78, 0.56, 0.2);
@@ -462,22 +660,39 @@ export function buildLineRose(palette, initialBloom = 0.72) {
   addRoseLeaf(0.32, 0.9, 0.92, -0.22);
   addRoseLeaf(0.58, -2.1, 0.85, -0.18);
 
+  let currentPaletteRef = palette;
+  let currentStoryIndex = 0;
+
   /**
-   * Updates petal vertex positions smoothly when the bloom level changes.
+   * Updates both petal text-mesh vertices and contour line vertices smoothly with bloom.
    */
   function setBloom(bloom) {
+    const tmpPt = new THREE.Vector3();
     for (const petal of petals) {
+      let ptr = 0;
+      for (let iv = 0; iv <= vSegs; iv++) {
+        const v = iv / vSegs;
+        for (let iu = 0; iu <= uSegs; iu++) {
+          const u = -1 + (2 * iu) / uSegs;
+          samplePetalPoint(u, v, petal.layerT, petal.index, bloom, tmpPt);
+          petal.posAttr.setXYZ(ptr, tmpPt.x, tmpPt.y, tmpPt.z);
+          ptr++;
+        }
+      }
+      petal.posAttr.needsUpdate = true;
+
       for (const entry of petal.lineEntries) {
         const pts = entry.sample(bloom);
-        const posAttr = entry.line.geometry.getAttribute('position');
+        const linePos = entry.line.geometry.getAttribute('position');
         for (let k = 0; k < pts.length; k++) {
-          posAttr.setXYZ(k, pts[k].x, pts[k].y, pts[k].z);
+          linePos.setXYZ(k, pts[k].x, pts[k].y, pts[k].z);
         }
-        posAttr.needsUpdate = true;
+        linePos.needsUpdate = true;
       }
+
       if (petal.nodeMarker) {
         petal.nodeMarker.position.copy(
-          samplePetalPoint(0, 0.86, petal.layerT, petal.index, bloom),
+          samplePetalPoint(0, 0.88, petal.layerT, petal.index, bloom),
         );
       }
       if (petal.hitProxy) {
@@ -489,15 +704,35 @@ export function buildLineRose(palette, initialBloom = 0.72) {
   }
 
   /**
-   * Highlights a specific story petal (0..11) by coloring its lines in bright highlight gold/blush.
+   * Highlights a specific story petal (0..11) and emphasizes its featured language.
    */
   function setActiveStoryPetal(storyIndex) {
+    currentStoryIndex = storyIndex;
     const targetPetalIndex = petalCount - 12 + storyIndex;
+    const phrase = FLIRTY_LINES[storyIndex]?.lovePhrase || 'I love you';
+
+    const oldActiveTex = activeTexture;
+    activeTexture = createMultilingualPetalTexture(storyIndex, currentPaletteRef, phrase);
+    activeOuterMat.map = activeTexture;
+    activeInnerMat.map = activeTexture;
+    activeOuterMat.needsUpdate = true;
+    activeInnerMat.needsUpdate = true;
+    if (oldActiveTex) oldActiveTex.dispose();
+
     for (const petal of petals) {
       const active = petal.index === targetPetalIndex;
       petal.isHighlighted = active;
+
+      petal.outerMesh.material = active ? activeOuterMat : outerMaterials[petal.variantIdx];
+      petal.innerMesh.material = active ? activeInnerMat : innerMaterials[petal.variantIdx];
+
       for (const entry of petal.lineEntries) {
-        entry.line.material = active ? highlightMaterial : lineMaterial;
+        entry.line.material = active
+          ? highlightLineMaterial
+          : entry.kind === 'rim'
+            ? rimLineMaterial
+            : ribLineMaterial;
+
         const colors = entry.line.geometry.getAttribute('color');
         const count = colors.count;
         const tmp = new THREE.Color();
@@ -511,30 +746,26 @@ export function buildLineRose(palette, initialBloom = 0.72) {
               .copy(cInner)
               .lerp(cOuter, 0.45 + 0.55 * petal.layerT)
               .lerp(cRim, Math.pow(edgeGlow, 1.5) * 0.95);
-          } else if (entry.kind === 'rib') {
+          } else {
             tmp
               .copy(cInner)
               .lerp(cOuter, t * (0.65 + 0.35 * petal.layerT))
               .lerp(cRim, Math.pow(t, 2.4) * 0.6);
-          } else {
-            const centerFade = 0.5 + 0.5 * Math.sin(Math.PI * t);
-            tmp
-              .copy(cInner)
-              .lerp(cOuter, entry.vVal * 0.85)
-              .lerp(cRim, Math.pow(entry.vVal, 2.2) * 0.65 * centerFade);
           }
           colors.setXYZ(k, tmp.r, tmp.g, tmp.b);
         }
         colors.needsUpdate = true;
       }
+
       if (petal.nodeMarker) {
         petal.nodeMarker.scale.setScalar(active ? 1.85 : 1.0);
-        petal.nodeMarker.material.opacity = active ? 1.0 : 0.72;
+        petal.nodeMarker.material.opacity = active ? 1.0 : 0.78;
       }
     }
   }
 
   function applyPalette(nextPalette) {
+    currentPaletteRef = nextPalette;
     cInner.set(nextPalette.petalInner);
     cOuter.set(nextPalette.petalOuter);
     cRim.set(nextPalette.petalRim);
@@ -542,14 +773,25 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     cStem.set(nextPalette.stem);
     cStemGlow.set(nextPalette.stemGlow);
 
-    const activeIdx = petals.findIndex((p) => p.isHighlighted);
-    const storyIdx = activeIdx >= petalCount - 12 ? activeIdx - (petalCount - 12) : 0;
+    const oldTextures = petalTextures;
+    petalTextures = Array.from({ length: variantCount }, (_, v) =>
+      createMultilingualPetalTexture(v, nextPalette),
+    );
+    for (let v = 0; v < variantCount; v++) {
+      outerMaterials[v].map = petalTextures[v];
+      innerMaterials[v].map = petalTextures[v];
+      outerMaterials[v].needsUpdate = true;
+      innerMaterials[v].needsUpdate = true;
+      if (oldTextures[v]) oldTextures[v].dispose();
+    }
+
     for (const p of petals) {
       if (p.nodeMarker) {
         p.nodeMarker.material.color.set(nextPalette.highlight);
       }
     }
-    setActiveStoryPetal(storyIdx);
+
+    setActiveStoryPetal(currentStoryIndex);
   }
 
   return {

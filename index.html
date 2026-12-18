@@ -46,14 +46,15 @@
       </header>
 
       <main class="hud-main">
-        <section class="line-card" aria-label="Featured flirty line">
+        <section class="line-card" aria-label="Featured language and flirty line">
           <div class="line-meta">
             <span id="line-counter" class="line-badge">Petal 01 / 12</span>
+            <span id="line-love-phrase" class="line-love-pill">I love you · English</span>
             <span id="line-tag" class="line-tag">First Spark</span>
           </div>
 
           <blockquote id="line-quote" class="line-quote" aria-live="polite">
-            Every petal here is drawn with lines, yet somehow every curve still leads back to you.
+            Every petal here is written with “I love you”, yet somehow every curve still leads back to you.
           </blockquote>
 
           <div class="controls-row">
@@ -86,10 +87,13 @@
 
       <dialog id="lines-dialog" class="lines-dialog" aria-labelledby="dialog-title">
         <div class="dialog-header">
-          <h2 id="dialog-title">All 12 Healthy Flirty Lines</h2>
+          <h2 id="dialog-title">25 Languages &amp; 12 Flirty Lines</h2>
           <button type="button" id="close-dialog-btn" class="pill-btn">Close</button>
         </div>
-        <p class="dialog-sub">Tap any line to highlight its petal on the 3D rose, or copy it to share.</p>
+        <p class="dialog-sub">
+          Every petal is woven with “I love you” across 25 languages. Tap any line below to highlight its petal or copy it.
+        </p>
+        <div id="language-chips" class="language-chips" aria-label="I love you in 25 languages"></div>
         <ol id="lines-list" class="lines-list"></ol>
       </dialog>
     </div>
