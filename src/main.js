@@ -22,6 +22,10 @@ const closeDialogBtn = document.getElementById('close-dialog-btn');
 const linesDialog = document.getElementById('lines-dialog');
 const linesList = document.getElementById('lines-list');
 const paletteButtons = Array.from(document.querySelectorAll('[data-palette]'));
+const zoomInBtn = document.getElementById('zoom-in-btn');
+const zoomOutBtn = document.getElementById('zoom-out-btn');
+const inspectBtn = document.getElementById('inspect-btn');
+const resetViewBtn = document.getElementById('reset-view-btn');
 
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 let isAutoRotating = !reducedMotionQuery.matches;
@@ -45,9 +49,20 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
 controls.enablePan = false;
-controls.minDistance = 3.5;
+controls.minDistance = 1.15;
 controls.maxDistance = 13.5;
 controls.target.set(0, -0.05, 0);
+
+let cameraGoal = null;
+let isInspecting = false;
+
+function getDefaultCameraState() {
+  const isPortrait = window.innerWidth < window.innerHeight;
+  return {
+    target: new THREE.Vector3(0, -0.05, 0),
+    position: new THREE.Vector3(0.45, 1.65, isPortrait ? 9.2 : 7.4),
+  };
+}
 
 let lastIsPortrait = null;
 function updateViewportFraming() {
@@ -59,18 +74,18 @@ function updateViewportFraming() {
   const isPortrait = w < h;
   if (lastIsPortrait === null || lastIsPortrait !== isPortrait) {
     lastIsPortrait = isPortrait;
-    const distance = isPortrait ? 9.2 : 7.4;
-    const dir = camera.position.clone().sub(controls.target);
-    if (dir.lengthSq() < 0.01) {
-      dir.set(0.45, 1.65, 1);
+    if (!isInspecting) {
+      const def = getDefaultCameraState();
+      controls.target.copy(def.target);
+      camera.position.copy(def.position);
     }
-    dir.normalize();
-    camera.position.copy(controls.target).addScaledVector(dir, distance);
   }
   camera.updateProjectionMatrix();
 }
 
-camera.position.set(0.45, 1.65, window.innerWidth < window.innerHeight ? 9.2 : 7.4);
+const initCam = getDefaultCameraState();
+camera.position.copy(initCam.position);
+controls.target.copy(initCam.target);
 updateViewportFraming();
 window.addEventListener('resize', updateViewportFraming);
 
@@ -97,6 +112,57 @@ function selectFlirtyLine(index) {
 
   rose.setActiveStoryPetal(currentLineIndex);
   textRibbons.setFeaturedLine(currentLineIndex, PALETTES[currentPaletteKey]);
+
+  if (isInspecting) {
+    focusActivePetalWriting();
+  }
+}
+
+function stepZoom(factor) {
+  cameraGoal = null;
+  const offset = camera.position.clone().sub(controls.target);
+  const nextDist = THREE.MathUtils.clamp(
+    offset.length() * factor,
+    controls.minDistance,
+    controls.maxDistance,
+  );
+  offset.normalize().multiplyScalar(nextDist);
+  cameraGoal = {
+    target: controls.target.clone(),
+    position: controls.target.clone().add(offset),
+  };
+}
+
+function focusActivePetalWriting() {
+  isInspecting = true;
+  inspectBtn.classList.add('is-active');
+  inspectBtn.setAttribute('aria-pressed', 'true');
+  isAutoRotating = false;
+  syncMotionButton();
+
+  rose.root.updateMatrixWorld(true);
+  const focus = rose.getStoryPetalWorldFocus(currentLineIndex, currentBloom);
+  const camPos = focus.target.clone().addScaledVector(focus.outward, 1.45);
+  camPos.y += 0.12;
+  cameraGoal = {
+    target: focus.target,
+    position: camPos,
+  };
+}
+
+function resetCameraView() {
+  isInspecting = false;
+  inspectBtn.classList.remove('is-active');
+  inspectBtn.setAttribute('aria-pressed', 'false');
+  const def = getDefaultCameraState();
+  cameraGoal = {
+    target: def.target,
+    position: def.position,
+  };
+  if (!reducedMotionQuery.matches) {
+    isAutoRotating = true;
+    syncMotionButton();
+  }
 }
 
 function setPalette(key) {
@@ -202,6 +268,22 @@ toggleMotionBtn.addEventListener('click', () => {
   syncMotionButton();
 });
 
+zoomInBtn.addEventListener('click', () => stepZoom(0.72));
+zoomOutBtn.addEventListener('click', () => stepZoom(1.38));
+inspectBtn.addEventListener('click', () => {
+  if (isInspecting) {
+    resetCameraView();
+  } else {
+    focusActivePetalWriting();
+  }
+});
+resetViewBtn.addEventListener('click', resetCameraView);
+
+canvas.addEventListener('pointerdown', () => {
+  // User manual orbit/zoom cancels automated camera tween
+  cameraGoal = null;
+});
+
 reducedMotionQuery.addEventListener('change', (e) => {
   isAutoRotating = !e.matches;
   syncMotionButton();
@@ -284,6 +366,20 @@ function animate(now) {
     textRibbons.container.rotation.y -= dt * 0.14;
     textRibbons.sparks.rotation.y += dt * 0.08;
     stageGroup.position.y = Math.sin(driftPhase * 1.15) * 0.06;
+  }
+
+  if (cameraGoal) {
+    const lerpAlpha = 1 - Math.exp(-dt * 6.5);
+    camera.position.lerp(cameraGoal.position, lerpAlpha);
+    controls.target.lerp(cameraGoal.target, lerpAlpha);
+    if (
+      camera.position.distanceTo(cameraGoal.position) < 0.015 &&
+      controls.target.distanceTo(cameraGoal.target) < 0.015
+    ) {
+      camera.position.copy(cameraGoal.position);
+      controls.target.copy(cameraGoal.target);
+      cameraGoal = null;
+    }
   }
 
   controls.update();

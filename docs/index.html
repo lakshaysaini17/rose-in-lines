@@ -9,8 +9,8 @@
     />
     <meta name="theme-color" content="#16070d" />
     <title>Rose in Lines — 3D Interactive Line Rose</title>
-    <script type="module" crossorigin src="./assets/index-CMlbZ6xY.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-jp5ifCCU.css">
+    <script type="module" crossorigin src="./assets/index-DQP4L-Jb.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BRAJXCsa.css">
   </head>
   <body>
     <div class="app-shell" data-theme="crimson">
@@ -22,7 +22,7 @@
       <header class="top-bar">
         <div class="brand">
           <h1>Rose in Lines</h1>
-          <p class="hint">Drag to orbit · Pinch to zoom · Tap a petal</p>
+          <p class="hint">Drag to orbit · Pinch or use +/− to zoom · Tap Inspect to read the petals</p>
         </div>
 
         <div class="top-actions">
@@ -46,6 +46,21 @@
           </button>
         </div>
       </header>
+
+      <aside class="zoom-dock" aria-label="Zoom and inspection controls">
+        <button type="button" id="zoom-in-btn" class="zoom-btn" aria-label="Zoom in">
+          +
+        </button>
+        <button type="button" id="zoom-out-btn" class="zoom-btn" aria-label="Zoom out">
+          −
+        </button>
+        <button type="button" id="inspect-btn" class="zoom-btn zoom-text-btn" aria-pressed="false">
+          Inspect
+        </button>
+        <button type="button" id="reset-view-btn" class="zoom-btn zoom-text-btn">
+          Reset
+        </button>
+      </aside>
 
       <main class="hud-main">
         <section class="line-card" aria-label="Featured language and flirty line">

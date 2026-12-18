@@ -105,7 +105,7 @@ function createCurvedTextRibbon({
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
 
   const texture = renderRibbonTexture(text, palette.ribbonText, palette.ribbonLine);

@@ -8,14 +8,15 @@ const GOLDEN_ANGLE = 2.399963229728653;
  * then places it around the bloom axis according to layer t and bloom amount.
  */
 function samplePetalPoint(u, v, layerT, index, bloom, target = new THREE.Vector3()) {
-  const widthProfile = Math.sin(Math.PI * Math.pow(v, 0.58)) * (0.48 + 0.62 * v);
-  const maxW = THREE.MathUtils.lerp(0.38, 1.1, Math.pow(layerT, 0.85));
+  const widthProfile =
+    Math.sin(Math.PI * (0.08 + 0.78 * Math.pow(v, 0.56))) * (0.55 + 0.5 * v);
+  const maxW = THREE.MathUtils.lerp(0.38, 1.08, Math.pow(layerT, 0.85));
   const maxH = THREE.MathUtils.lerp(0.95, 1.66, Math.pow(layerT, 0.72));
 
   const x = u * widthProfile * maxW;
 
-  const rimDip = 0.08 * Math.pow(v, 3) * (1 - 0.8 * u * u);
-  const yLocal = (v - rimDip) * maxH;
+  const roundedCrown = 0.15 * u * u * Math.pow(v, 2.2);
+  const yLocal = (v - roundedCrown) * maxH;
 
   const cup = -0.34 * (1 - u * u) * Math.sin(Math.PI * v) * (0.65 + 0.55 * layerT);
   const lipThreshold = Math.max(0, v - 0.64) / 0.36;
@@ -60,6 +61,14 @@ function createMultilingualPetalTexture(variantIndex, palette, featuredPhrase = 
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, size, size);
 
+  // Subtle dark-rose petal veil so foreground petals remain crisp when overlapping
+  const veilGrad = ctx.createLinearGradient(0, 0, 0, size);
+  veilGrad.addColorStop(0.0, 'rgba(32, 6, 18, 0.36)');
+  veilGrad.addColorStop(0.6, 'rgba(18, 4, 10, 0.48)');
+  veilGrad.addColorStop(1.0, 'rgba(8, 2, 6, 0.62)');
+  ctx.fillStyle = veilGrad;
+  ctx.fillRect(0, 0, size, size);
+
   const grad = ctx.createLinearGradient(0, 0, 0, size);
   if (featuredPhrase) {
     grad.addColorStop(0.0, palette.highlight);
@@ -75,20 +84,20 @@ function createMultilingualPetalTexture(variantIndex, palette, featuredPhrase = 
   const fontStack =
     '"Georgia", "Hiragino Mincho ProN", "Apple SD Gothic Neo", "PingFang SC", "Kohinoor Devanagari", "Geeza Pro", "Segoe UI", system-ui, sans-serif';
 
-  const rows = 18;
+  const rows = 16;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   for (let r = 0; r < rows; r++) {
     const t = r / (rows - 1); // 0 at top rim, 1 at petal base
-    const y = 42 + t * (size - 96);
-    const fontSize = Math.round(THREE.MathUtils.lerp(40, 26, t));
+    const y = 46 + t * (size - 102);
+    const fontSize = Math.round(THREE.MathUtils.lerp(44, 28, t));
     const isItalic = r % 2 === 0;
-    ctx.font = `${isItalic ? 'italic ' : ''}600 ${fontSize}px ${fontStack}`;
+    ctx.font = `${isItalic ? 'italic ' : ''}700 ${fontSize}px ${fontStack}`;
 
     // Build a dense repeating line of "I love you" across different languages
     const segments = [];
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 6; k++) {
       const idx = (variantIndex * 5 + r * 3 + k) % ILOVEYOU_LANGUAGES.length;
       segments.push(ILOVEYOU_LANGUAGES[idx].phrase);
     }
@@ -99,12 +108,12 @@ function createMultilingualPetalTexture(variantIndex, palette, featuredPhrase = 
     const rowText = segments.join('  ·  ');
 
     // Fade opacity gently near the deep base while keeping upper petal crisp
-    const rowAlpha = THREE.MathUtils.lerp(0.98, 0.42, Math.pow(t, 1.35));
+    const rowAlpha = THREE.MathUtils.lerp(1.0, 0.54, Math.pow(t, 1.35));
     ctx.save();
     ctx.globalAlpha = rowAlpha;
     ctx.fillStyle = grad;
     ctx.shadowColor = featuredPhrase ? palette.highlight : palette.petalOuter;
-    ctx.shadowBlur = featuredPhrase ? 12 : 7;
+    ctx.shadowBlur = featuredPhrase ? 10 : 6;
 
     const shiftX = (r % 2 === 0 ? -1 : 1) * ((r * 29) % 70);
     ctx.fillText(rowText, size / 2 + shiftX, y);
@@ -237,10 +246,10 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       new THREE.MeshBasicMaterial({
         map: tex,
         transparent: true,
-        opacity: 0.95,
+        opacity: 0.96,
         side: THREE.FrontSide,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
       }),
   );
 
@@ -249,10 +258,10 @@ export function buildLineRose(palette, initialBloom = 0.72) {
       new THREE.MeshBasicMaterial({
         map: tex,
         transparent: true,
-        opacity: 0.56,
+        opacity: 0.62,
         side: THREE.BackSide,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
       }),
   );
 
@@ -262,16 +271,16 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     opacity: 1.0,
     side: THREE.FrontSide,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 
   const activeInnerMat = new THREE.MeshBasicMaterial({
     map: activeTexture,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
     side: THREE.BackSide,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 
   const bloomGroup = new THREE.Group();
@@ -344,6 +353,8 @@ export function buildLineRose(palette, initialBloom = 0.72) {
 
     const outerMesh = new THREE.Mesh(outerGeo, outerMaterials[variantIdx]);
     const innerMesh = new THREE.Mesh(innerGeo, innerMaterials[variantIdx]);
+    innerMesh.renderOrder = i * 2;
+    outerMesh.renderOrder = i * 2 + 1;
     petalGroup.add(outerMesh, innerMesh);
 
     // 2. Delicate glowing perimeter & sparse ribs to keep line-art silhouette sharp
@@ -794,6 +805,19 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     setActiveStoryPetal(currentStoryIndex);
   }
 
+  function getStoryPetalWorldFocus(storyIndex, bloom) {
+    const petalIndex = petalCount - 12 + storyIndex;
+    const layerT = petalIndex / (petalCount - 1);
+    const localPoint = samplePetalPoint(0, 0.72, layerT, petalIndex, bloom);
+    const worldPoint = localPoint.clone();
+    bloomGroup.localToWorld(worldPoint);
+
+    // Outward normal direction from bloom center to petal face
+    const outward = new THREE.Vector3(localPoint.x, 0.28, localPoint.z).normalize();
+    outward.applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+    return { target: worldPoint, outward };
+  }
+
   return {
     root,
     bloomGroup,
@@ -802,5 +826,6 @@ export function buildLineRose(palette, initialBloom = 0.72) {
     setBloom,
     setActiveStoryPetal,
     applyPalette,
+    getStoryPetalWorldFocus,
   };
 }
